@@ -36,3 +36,7 @@ Desktop.ini
 
 # Materiais pesados de consulta / PDFs de aula (preserva todo o código, assets e script.sql)
 Conteudos_Materiais_Dados_Fornecidos/
+
+# Pacotes de entrega local gerados para upload (evita duplicar código no Git)
+Entrega_Parcial_2/
+Entrega_Parcial_2.zip

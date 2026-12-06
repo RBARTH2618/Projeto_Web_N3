@@ -136,7 +136,7 @@ export interface SincronizarColetaDTO {
 }
 
 // =============================================================================
-// CONTRATOS DO MOTOR MATEMÁTICO (RF010 e RF011)
+// CONTRATOS DO MOTOR MATEMÁTICO E ESTATÍSTICO COMPLETO (RF010 a RF018)
 // =============================================================================
 
 export interface StageLifeRow {
@@ -208,7 +208,124 @@ export interface MeanLifeTableResult {
   maxMiStageName: string;
 }
 
+export interface KStageSummaryStat {
+  stageIndex: number;
+  code: string;
+  stageName: string;
+  valuesByPlot: number[];
+  sum: number;
+  mean: number;
+  sd: number;
+  se: number;
+  pctOfKTotal: number;
+}
+
+export interface KMatrixResult {
+  plotRows: {
+    plotNumber: number;
+    plotName: string;
+    kValues: number[];
+    maxStageIndex: number;
+    kTotal: number;
+    mortalityPct: number;
+  }[];
+  stageStats: KStageSummaryStat[];
+  kTotalSum: number;
+  kTotalMean: number;
+  kTotalSd: number;
+  kTotalSe: number;
+  minMortalityPlot: { plotName: string; mortalityPct: number; kTotal: number };
+  maxMortalityPlot: { plotName: string; mortalityPct: number; kTotal: number };
+}
+
+export interface CorrelationPairCell {
+  rowLabel: string;
+  colLabel: string;
+  r: number;
+  tStat: number;
+  df: number;
+  pValue: number;
+  significance: '**' | '*' | 'ns';
+}
+
+export interface AnovaRegressionResult {
+  stageIndex: number;
+  code: string;
+  stageName: string;
+  n: number;
+  multipleR: number;
+  r: number;
+  rSquared: number;
+  adjRSquared: number;
+  standardError: number;
+  dfRegression: number;
+  dfResidual: number;
+  dfTotal: number;
+  ssRegression: number;
+  ssResidual: number;
+  ssTotal: number;
+  msRegression: number;
+  msResidual: number;
+  fStat: number;
+  pValue: number;
+  significance: '**' | '*' | 'ns';
+  intercept: {
+    coef: number;
+    se: number;
+    tStat: number;
+    pValue: number;
+    ci95Low: number;
+    ci95High: number;
+  };
+  slope: {
+    coef: number;
+    se: number;
+    tStat: number;
+    pValue: number;
+    ci95Low: number;
+    ci95High: number;
+  };
+  points: {
+    plotNumber: number;
+    plotName: string;
+    xKTotal: number;
+    yKx: number;
+    yHat: number;
+  }[];
+}
+
+export interface CriticalStageRankingItem {
+  stageIndex: number;
+  code: string;
+  stageName: string;
+  slopeB: number;
+  slopeSe: number;
+  slopeCiLow: number;
+  slopeCiHigh: number;
+  interceptA: number;
+  r: number;
+  rSquared: number;
+  fStat: number;
+  pValue: number;
+  significance: '**' | '*' | 'ns';
+  kxMean: number;
+  kxSe: number;
+  qx100Mean: number;
+  mixPct: number;
+  mixAbs: number;
+  potentialIncreasePct: number;
+  potentialFactor: number;
+  isKeyFactor: boolean;
+}
+
 export interface CompleteEcologicalAnalysis {
   plotLifeTables: PlotLifeTableResult[];
   meanLifeTable: MeanLifeTableResult;
+  kMatrix: KMatrixResult;
+  correlationLabels: string[];
+  correlationMatrix: CorrelationPairCell[][];
+  kTotalCorrelations: CorrelationPairCell[];
+  anovaByStage: AnovaRegressionResult[];
+  criticalStage: CriticalStageRankingItem | null;
+  stageRankings: CriticalStageRankingItem[];
 }

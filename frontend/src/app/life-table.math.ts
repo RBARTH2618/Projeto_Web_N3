@@ -1,4 +1,9 @@
 import {
+  AnovaRegressionResult,
+  CorrelationPairCell,
+  CriticalStageComparison,
+  KMatrixResult,
+  KStageSummaryStat,
   MeanLifeRow,
   MeanLifeTableResult,
   PlotData,
@@ -226,6 +231,362 @@ export function computeMeanLifeTable(
   };
 }
 
+export function computeKSummaryStats(
+  plotTables: PlotLifeTableResult[],
+  stages: StageDefinition[],
+): KMatrixResult {
+  const immatureStages = stages.slice(0, Math.max(0, stages.length - 1));
+  const plotRows = plotTables.map((pt) => {
+    const kValues = immatureStages.map((_, idx) => pt.rows[idx]?.kx ?? 0);
+    let maxVal = -1;
+    let maxIdx = -1;
+    kValues.forEach((v, idx) => {
+      if (v > maxVal && v > 0) {
+        maxVal = v;
+        maxIdx = idx;
+      }
+    });
+    return {
+      plotNumber: pt.plotNumber,
+      plotName: pt.plotName,
+      kValues,
+      maxStageIndex: maxIdx,
+      kTotal: pt.kTotal,
+      mortalityPct: pt.totalMortalityPct,
+    };
+  });
+
+  const kTotals = plotRows.map((r) => r.kTotal);
+  const kTotalStats = meanSdSe(kTotals);
+
+  const stageStats: KStageSummaryStat[] = immatureStages.map((st, idx) => {
+    const valuesByPlot = plotRows.map((r) => r.kValues[idx] ?? 0);
+    const stStats = meanSdSe(valuesByPlot);
+    const pctOfKTotal =
+      kTotalStats.sum > 0 ? (stStats.sum / kTotalStats.sum) * 100 : 0;
+    return {
+      stageIndex: idx,
+      code: st.codigo,
+      stageName: st.nome,
+      valuesByPlot,
+      sum: stStats.sum,
+      mean: stStats.mean,
+      sd: stStats.sd,
+      se: stStats.se,
+      pctOfKTotal,
+    };
+  });
+
+  const sortedByMortality = [...plotRows].sort(
+    (a, b) => a.mortalityPct - b.mortalityPct,
+  );
+  const minPlot = sortedByMortality[0] ?? {
+    plotName: '-',
+    mortalityPct: 0,
+    kTotal: 0,
+  };
+  const maxPlot = sortedByMortality[sortedByMortality.length - 1] ?? {
+    plotName: '-',
+    mortalityPct: 0,
+    kTotal: 0,
+  };
+
+  return {
+    plotRows,
+    stageStats,
+    kTotalSum: kTotalStats.sum,
+    kTotalMean: kTotalStats.mean,
+    kTotalSd: kTotalStats.sd,
+    kTotalSe: kTotalStats.se,
+    minMortalityPlot: {
+      plotName: minPlot.plotName,
+      mortalityPct: minPlot.mortalityPct,
+      kTotal: minPlot.kTotal,
+    },
+    maxMortalityPlot: {
+      plotName: maxPlot.plotName,
+      mortalityPct: maxPlot.mortalityPct,
+      kTotal: maxPlot.kTotal,
+    },
+  };
+}
+
+export function computeCorrelationMatrix(
+  kMatrix: KMatrixResult,
+  stages: StageDefinition[],
+): {
+  labels: string[];
+  matrix: CorrelationPairCell[][];
+  kTotalCorrelations: CorrelationPairCell[];
+} {
+  const immatureStages = stages.slice(0, Math.max(0, stages.length - 1));
+  const labels = [...immatureStages.map((s) => s.codigo), 'K total'];
+  const seriesList: number[][] = [
+    ...immatureStages.map((_, idx) =>
+      kMatrix.plotRows.map((p) => p.kValues[idx] ?? 0),
+    ),
+    kMatrix.plotRows.map((p) => p.kTotal),
+  ];
+
+  const n = kMatrix.plotRows.length;
+  const df = Math.max(1, n - 2);
+
+  const matrix: CorrelationPairCell[][] = [];
+  for (let i = 0; i < labels.length; i++) {
+    const row: CorrelationPairCell[] = [];
+    for (let j = 0; j < labels.length; j++) {
+      if (i === j) {
+        row.push({
+          rowLabel: labels[i],
+          colLabel: labels[j],
+          r: 1,
+          tStat: 0,
+          df,
+          pValue: 0,
+          significance: '**',
+        });
+      } else {
+        const { r, tStat, pValue, significance } = pearsonCorrelationTest(
+          seriesList[i],
+          seriesList[j],
+        );
+        row.push({
+          rowLabel: labels[i],
+          colLabel: labels[j],
+          r,
+          tStat,
+          df,
+          pValue,
+          significance,
+        });
+      }
+    }
+    matrix.push(row);
+  }
+
+  const kTotalRowIndex = labels.length - 1;
+  const kTotalCorrelations = immatureStages.map(
+    (_, idx) => matrix[kTotalRowIndex]?.[idx],
+  );
+
+  return { labels, matrix, kTotalCorrelations };
+}
+
+export function linearRegressionAnova(
+  xValues: number[],
+  yValues: number[],
+  stageIndex: number,
+  code: string,
+  stageName: string,
+  plotRows: { plotNumber: number; plotName: string }[],
+): AnovaRegressionResult {
+  const n = Math.min(xValues.length, yValues.length);
+  if (n < 3) {
+    return {
+      stageIndex,
+      code,
+      stageName,
+      n,
+      multipleR: 0,
+      r: 0,
+      rSquared: 0,
+      adjRSquared: 0,
+      standardError: 0,
+      dfRegression: 1,
+      dfResidual: Math.max(1, n - 2),
+      dfTotal: Math.max(1, n - 1),
+      ssRegression: 0,
+      ssResidual: 0,
+      ssTotal: 0,
+      msRegression: 0,
+      msResidual: 0,
+      fStat: 0,
+      pValue: 1,
+      significance: 'ns',
+      intercept: {
+        coef: 0,
+        se: 0,
+        tStat: 0,
+        pValue: 1,
+        ci95Low: 0,
+        ci95High: 0,
+      },
+      slope: { coef: 0, se: 0, tStat: 0, pValue: 1, ci95Low: 0, ci95High: 0 },
+      points: [],
+    };
+  }
+
+  const xMean = xValues.reduce((a, b) => a + b, 0) / n;
+  const yMean = yValues.reduce((a, b) => a + b, 0) / n;
+
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xValues[i] - xMean;
+    const dy = yValues[i] - yMean;
+    sxx += dx * dx;
+    syy += dy * dy;
+    sxy += dx * dy;
+  }
+
+  const slopeB = sxx > 1e-12 ? sxy / sxx : 0;
+  const interceptA = yMean - slopeB * xMean;
+
+  const points = xValues.map((x, idx) => {
+    const y = yValues[idx];
+    const yHat = interceptA + slopeB * x;
+    return {
+      plotNumber: plotRows[idx]?.plotNumber ?? idx + 1,
+      plotName: plotRows[idx]?.plotName ?? `Talhão ${idx + 1}`,
+      xKTotal: x,
+      yKx: y,
+      yHat,
+    };
+  });
+
+  let ssRegression = 0;
+  let ssResidual = 0;
+  for (const pt of points) {
+    ssRegression += (pt.yHat - yMean) ** 2;
+    ssResidual += (pt.yKx - pt.yHat) ** 2;
+  }
+  const ssTotal = syy;
+
+  const dfRegression = 1;
+  const dfResidual = Math.max(1, n - 2);
+  const dfTotal = n - 1;
+
+  const msRegression = ssRegression / dfRegression;
+  const msResidual = ssResidual / dfResidual;
+
+  const rSquared =
+    ssTotal > 1e-12 ? Math.min(1, Math.max(0, ssRegression / ssTotal)) : 0;
+  const multipleR = Math.sqrt(rSquared);
+  const r = sxx > 1e-12 && syy > 1e-12 ? sxy / Math.sqrt(sxx * syy) : 0;
+  const adjRSquared =
+    syy > 1e-12 ? 1 - (1 - rSquared) * ((n - 1) / dfResidual) : 0;
+  const standardError = Math.sqrt(Math.max(0, msResidual));
+
+  const fStat = msResidual > 1e-12 ? msRegression / msResidual : 0;
+  const slopeSe = sxx > 1e-12 ? Math.sqrt(Math.max(0, msResidual / sxx)) : 0;
+  const interceptSe =
+    sxx > 1e-12
+      ? Math.sqrt(Math.max(0, msResidual * (1 / n + (xMean * xMean) / sxx)))
+      : 0;
+
+  const slopeT = slopeSe > 1e-12 ? slopeB / slopeSe : 0;
+  const interceptT = interceptSe > 1e-12 ? interceptA / interceptSe : 0;
+
+  const pValue = syy > 1e-12 ? twoTailedStudentPValue(slopeT, dfResidual) : 1;
+  const interceptP =
+    syy > 1e-12 ? twoTailedStudentPValue(interceptT, dfResidual) : 1;
+
+  const tCrit95 = studentTCritical95(dfResidual);
+  const slopeCiLow = slopeB - tCrit95 * slopeSe;
+  const slopeCiHigh = slopeB + tCrit95 * slopeSe;
+  const interceptCiLow = interceptA - tCrit95 * interceptSe;
+  const interceptCiHigh = interceptA + tCrit95 * interceptSe;
+
+  const significance: '**' | '*' | 'ns' =
+    pValue < 0.01 ? '**' : pValue < 0.05 ? '*' : 'ns';
+
+  return {
+    stageIndex,
+    code,
+    stageName,
+    n,
+    multipleR,
+    r,
+    rSquared,
+    adjRSquared,
+    standardError,
+    dfRegression,
+    dfResidual,
+    dfTotal,
+    ssRegression,
+    ssResidual,
+    ssTotal,
+    msRegression,
+    msResidual,
+    fStat,
+    pValue,
+    significance,
+    intercept: {
+      coef: interceptA,
+      se: interceptSe,
+      tStat: interceptT,
+      pValue: interceptP,
+      ci95Low: interceptCiLow,
+      ci95High: interceptCiHigh,
+    },
+    slope: {
+      coef: slopeB,
+      se: slopeSe,
+      tStat: slopeT,
+      pValue,
+      ci95Low: slopeCiLow,
+      ci95High: slopeCiHigh,
+    },
+    points,
+  };
+}
+
+export function computeCriticalStageAnalysis(
+  anovaList: AnovaRegressionResult[],
+  kMatrix: KMatrixResult,
+  meanTable: MeanLifeTableResult,
+  stages: StageDefinition[],
+): {
+  items: CriticalStageComparison[];
+  criticalStage: CriticalStageComparison | null;
+} {
+  const immatureStages = stages.slice(0, Math.max(0, stages.length - 1));
+  const items: CriticalStageComparison[] = immatureStages.map((st, idx) => {
+    const anova = anovaList[idx];
+    const kStat = kMatrix.stageStats[idx];
+    const meanRow = meanTable.rows[idx];
+    return {
+      stageIndex: idx,
+      code: st.codigo,
+      stageName: st.nome,
+      slopeB: anova?.slope.coef ?? 0,
+      slopeSe: anova?.slope.se ?? 0,
+      slopeCiLow: anova?.slope.ci95Low ?? 0,
+      slopeCiHigh: anova?.slope.ci95High ?? 0,
+      interceptA: anova?.intercept.coef ?? 0,
+      r: anova?.r ?? 0,
+      rSquared: anova?.rSquared ?? 0,
+      fStat: anova?.fStat ?? 0,
+      pValue: anova?.pValue ?? 1,
+      significance: anova?.significance ?? 'ns',
+      kxMean: kStat?.mean ?? 0,
+      kxSe: kStat?.se ?? 0,
+      qx100Mean: meanRow?.qx100 ?? 0,
+      mixPct: meanRow?.mixPct ?? 0,
+      mixAbs: meanRow?.mix ?? 0,
+      potentialIncreasePct: meanRow?.potentialIncreasePct ?? 0,
+      potentialFactor: meanRow?.potentialFactor ?? 1,
+      isKeyFactor: false,
+    };
+  });
+
+  const sorted = [...items].sort((a, b) => {
+    const aSig = a.pValue < 0.05 && a.slopeB > 0 ? 1 : 0;
+    const bSig = b.pValue < 0.05 && b.slopeB > 0 ? 1 : 0;
+    if (bSig !== aSig) return bSig - aSig;
+    return b.slopeB - a.slopeB;
+  });
+
+  const criticalStage = sorted[0] ?? null;
+  if (criticalStage) {
+    const found = items.find((i) => i.stageIndex === criticalStage.stageIndex);
+    if (found) found.isKeyFactor = true;
+  }
+
+  return { items, criticalStage };
+}
+
 function meanSdSe(values: number[]): {
   sum: number;
   mean: number;
@@ -242,4 +603,141 @@ function meanSdSe(values: number[]): {
   const sd = Math.sqrt(Math.max(0, variance));
   const se = sd / Math.sqrt(n);
   return { sum, mean, sd, se };
+}
+
+function pearsonCorrelationTest(
+  x: number[],
+  y: number[],
+): {
+  r: number;
+  tStat: number;
+  pValue: number;
+  significance: '**' | '*' | 'ns';
+} {
+  const n = Math.min(x.length, y.length);
+  if (n < 3) return { r: 0, tStat: 0, pValue: 1, significance: 'ns' };
+  const xMean = x.reduce((a, b) => a + b, 0) / n;
+  const yMean = y.reduce((a, b) => a + b, 0) / n;
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = x[i] - xMean;
+    const dy = y[i] - yMean;
+    sxx += dx * dx;
+    syy += dy * dy;
+    sxy += dx * dy;
+  }
+  if (sxx <= 1e-12 || syy <= 1e-12) {
+    return { r: 0, tStat: 0, pValue: 1, significance: 'ns' };
+  }
+  const r = Math.max(-1, Math.min(1, sxy / Math.sqrt(sxx * syy)));
+  const df = n - 2;
+  const denom = Math.max(1e-12, 1 - r * r);
+  const tStat = r * Math.sqrt(df / denom);
+  const pValue = twoTailedStudentPValue(tStat, df);
+  const significance: '**' | '*' | 'ns' =
+    pValue < 0.01 ? '**' : pValue < 0.05 ? '*' : 'ns';
+  return { r, tStat, pValue, significance };
+}
+
+function twoTailedStudentPValue(t: number, df: number): number {
+  if (!Number.isFinite(t) || df <= 0) return 1;
+  const absT = Math.abs(t);
+  if (absT < 1e-12) return 1;
+  const x = df / (df + absT * absT);
+  const p = regularizedIncompleteBeta(x, df / 2, 0.5);
+  return Math.max(0, Math.min(1, p));
+}
+
+function studentTCritical95(df: number): number {
+  const table: Record<number, number> = {
+    1: 12.7062,
+    2: 4.3027,
+    3: 3.1824,
+    4: 2.7764,
+    5: 2.5706,
+    6: 2.4469,
+    7: 2.3646,
+    8: 2.306,
+    9: 2.2622,
+    10: 2.2281,
+    11: 2.201,
+    12: 2.1788,
+    13: 2.1604,
+    14: 2.1448,
+    15: 2.1314,
+    16: 2.1199,
+    17: 2.1098,
+    18: 2.1009,
+    19: 2.093,
+    20: 2.086,
+    25: 2.0595,
+    30: 2.0423,
+  };
+  if (table[df]) return table[df];
+  if (df > 30) return 1.96 + 2.4 / df;
+  return 2.306;
+}
+
+function regularizedIncompleteBeta(x: number, a: number, b: number): number {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const lnBeta = logGamma(a) + logGamma(b) - logGamma(a + b);
+  const front = Math.exp(Math.log(x) * a + Math.log(1 - x) * b - lnBeta);
+  if (x < (a + 1) / (a + b + 2)) {
+    return (front * betaContinuedFraction(x, a, b)) / a;
+  }
+  return 1 - (front * betaContinuedFraction(1 - x, b, a)) / b;
+}
+
+function betaContinuedFraction(x: number, a: number, b: number): number {
+  const maxIter = 200;
+  const eps = 3e-12;
+  const fpMin = 1e-30;
+  const qab = a + b;
+  const qap = a + 1;
+  const qam = a - 1;
+  let c = 1;
+  let d = 1 - (qab * x) / qap;
+  if (Math.abs(d) < fpMin) d = fpMin;
+  d = 1 / d;
+  let h = d;
+  for (let m = 1; m <= maxIter; m++) {
+    const m2 = 2 * m;
+    let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
+    d = 1 + aa * d;
+    if (Math.abs(d) < fpMin) d = fpMin;
+    c = 1 + aa / c;
+    if (Math.abs(c) < fpMin) c = fpMin;
+    d = 1 / d;
+    h *= d * c;
+    aa = (-(a + m) * (qab + m) * x) / ((a + m2) * (qap + m2));
+    d = 1 + aa * d;
+    if (Math.abs(d) < fpMin) d = fpMin;
+    c = 1 + aa / c;
+    if (Math.abs(c) < fpMin) c = fpMin;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < eps) break;
+  }
+  return h;
+}
+
+function logGamma(z: number): number {
+  const coef = [
+    76.18009172947146, -86.50532032941677, 24.01409824083091,
+    -1.231739572450155, 0.001208650973866179, -0.000005395239384953,
+  ];
+  let x = z;
+  let y = z;
+  let tmp = x + 5.5;
+  tmp -= (x + 0.5) * Math.log(tmp);
+  let ser = 1.000000000190015;
+  for (let j = 0; j < coef.length; j++) {
+    y += 1;
+    ser += coef[j] / y;
+  }
+  return -tmp + Math.log((2.5066282746310005 * ser) / x);
 }

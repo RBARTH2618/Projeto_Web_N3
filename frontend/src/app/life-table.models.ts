@@ -40,6 +40,8 @@ export interface CenarioAnalitico {
   plots: PlotData[];
   analysisSummary?: {
     criticalStageName: string;
+    criticalStageCode?: string;
+    slopeB?: number;
     kTotalMean: number;
     mortalityMeanPct: number;
   };
@@ -113,3 +115,115 @@ export interface MeanLifeTableResult {
   maxKStageName: string;
   maxMiStageName: string;
 }
+
+export interface KStageSummaryStat {
+  stageIndex: number;
+  code: string;
+  stageName: string;
+  valuesByPlot: number[];
+  sum: number;
+  mean: number;
+  sd: number;
+  se: number;
+  pctOfKTotal: number;
+}
+
+export interface KMatrixResult {
+  plotRows: {
+    plotNumber: number;
+    plotName: string;
+    kValues: number[];
+    maxStageIndex: number;
+    kTotal: number;
+    mortalityPct: number;
+  }[];
+  stageStats: KStageSummaryStat[];
+  kTotalSum: number;
+  kTotalMean: number;
+  kTotalSd: number;
+  kTotalSe: number;
+  minMortalityPlot: { plotName: string; mortalityPct: number; kTotal: number };
+  maxMortalityPlot: { plotName: string; mortalityPct: number; kTotal: number };
+}
+
+export interface CorrelationPairCell {
+  rowLabel: string;
+  colLabel: string;
+  r: number;
+  tStat: number;
+  df: number;
+  pValue: number;
+  significance: '**' | '*' | 'ns';
+}
+
+export interface AnovaRegressionResult {
+  stageIndex: number;
+  code: string;
+  stageName: string;
+  n: number;
+  multipleR: number;
+  r: number;
+  rSquared: number;
+  adjRSquared: number;
+  standardError: number;
+  dfRegression: number;
+  dfResidual: number;
+  dfTotal: number;
+  ssRegression: number;
+  ssResidual: number;
+  ssTotal: number;
+  msRegression: number;
+  msResidual: number;
+  fStat: number;
+  pValue: number;
+  significance: '**' | '*' | 'ns';
+  intercept: {
+    coef: number;
+    se: number;
+    tStat: number;
+    pValue: number;
+    ci95Low: number;
+    ci95High: number;
+  };
+  slope: {
+    coef: number;
+    se: number;
+    tStat: number;
+    pValue: number;
+    ci95Low: number;
+    ci95High: number;
+  };
+  points: {
+    plotNumber: number;
+    plotName: string;
+    xKTotal: number;
+    yKx: number;
+    yHat: number;
+  }[];
+}
+
+export interface CriticalStageComparison {
+  stageIndex: number;
+  code: string;
+  stageName: string;
+  slopeB: number;
+  slopeSe: number;
+  slopeCiLow: number;
+  slopeCiHigh: number;
+  interceptA: number;
+  r: number;
+  rSquared: number;
+  fStat: number;
+  pValue: number;
+  significance: '**' | '*' | 'ns';
+  kxMean: number;
+  kxSe: number;
+  qx100Mean: number;
+  mixPct: number;
+  mixAbs: number;
+  potentialIncreasePct: number;
+  potentialFactor: number;
+  isKeyFactor: boolean;
+}
+
+export type RankingCriterion = 'podoler' | 'mi' | 'potencial' | 'r2';

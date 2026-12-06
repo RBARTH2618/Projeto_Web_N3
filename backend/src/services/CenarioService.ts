@@ -28,6 +28,8 @@ export class CenarioService {
     (CenarioAnaliticoModel & {
       analysisSummary?: {
         criticalStageName: string;
+        criticalStageCode: string;
+        slopeB: number;
         kTotalMean: number;
         mortalityMeanPct: number;
       };
@@ -43,8 +45,12 @@ export class CenarioService {
       return {
         ...c,
         analysisSummary: {
-          criticalStageName: analysis.meanLifeTable.maxKStageName,
-          kTotalMean: analysis.meanLifeTable.kTotalMean,
+          criticalStageName:
+            analysis.criticalStage?.stageName ??
+            analysis.meanLifeTable.maxKStageName,
+          criticalStageCode: analysis.criticalStage?.code ?? '-',
+          slopeB: analysis.criticalStage?.slopeB ?? 0,
+          kTotalMean: analysis.kMatrix.kTotalMean,
           mortalityMeanPct: analysis.meanLifeTable.totalMortalityMeanPct,
         },
       };

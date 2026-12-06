@@ -2,7 +2,11 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit } from '@angular/core';
 import { CenariosAnaliticosComponent } from './components/cenarios-analiticos.component';
 import { ColetaDadosComponent } from './components/coleta-dados.component';
+import { CorrelacaoRegressaoComponent } from './components/correlacao-regressao.component';
+import { GraficosEstagioCriticoComponent } from './components/graficos-estagio-critico.component';
 import { ImportarModalComponent } from './components/importar-modal.component';
+import { MatrizKComponent } from './components/matriz-k.component';
+import { RankingCriticidadeComponent } from './components/ranking-criticidade.component';
 import { TabelaMediaComponent } from './components/tabela-media.component';
 import { TabelaVidaComponent } from './components/tabela-vida.component';
 import { TelaInicialSelecaoComponent } from './components/tela-inicial-selecao.component';
@@ -19,6 +23,10 @@ import { SelecaoContextService } from './selecao-context.service';
     ColetaDadosComponent,
     TabelaVidaComponent,
     TabelaMediaComponent,
+    MatrizKComponent,
+    CorrelacaoRegressaoComponent,
+    GraficosEstagioCriticoComponent,
+    RankingCriticidadeComponent,
     ImportarModalComponent,
   ],
   templateUrl: './app.component.html',
@@ -33,10 +41,15 @@ export class AppComponent implements OnInit {
     1: '1. Coleta de Amostras (Entrada de Dados)',
     2: '2. Tabela de Vida Ecológica por Talhão',
     3: '3. Tabela de Vida Média & Mortalidade Indispensável',
+    4: '4. Matriz de Valores de k e K total',
+    5: '5. Correlação de Pearson & ANOVA de Regressão',
+    6: '6. Determinação do Estágio Crítico & Gráficos',
+    7: '7. Ranking de Criticidade dos Estágios',
   };
 
-  public readonly maxKStageLabel = computed<string>(() => {
-    return this.lifeTableService.meanLifeTable().maxKStageName || 'Ovo (Ov)';
+  public readonly criticalStageLabel = computed<string>(() => {
+    const cs = this.lifeTableService.criticalStageAnalysis().criticalStage;
+    return cs?.stageName ?? 'Ovo (Ov)';
   });
 
   public readonly ninfasCount = computed<number>(() => {

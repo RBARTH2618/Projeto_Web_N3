@@ -1,5 +1,5 @@
 <div class="min-h-screen flex bg-[#f4f1ea] text-stone-800 font-sans">
-  <!-- SIDEBAR ESCURA INSTITUCIONAL (Idêntica às Figuras 5 a 21 do DERS) -->
+  <!-- SIDEBAR ESCURA INSTITUCIONAL (Abas 0 a 7 completas) -->
   <aside class="w-64 bg-[#1c1917] text-stone-200 flex flex-col justify-between shrink-0 border-r border-stone-800 select-none">
     <div class="p-4 space-y-4">
       <!-- Logo & Título -->
@@ -131,6 +131,79 @@
             <div class="text-[10px] opacity-70">Média ± EP & Indispensável</div>
           </div>
         </button>
+
+        <button
+          type="button"
+          (click)="selecionarAba(4)"
+          class="w-full px-3 py-2 rounded-xl text-left transition flex items-center gap-2.5"
+          [ngClass]="
+            lifeTableService.activeTab() === 4
+              ? 'bg-[#f4f1ea] text-stone-900 font-bold shadow-xs'
+              : 'text-stone-300 hover:bg-stone-800/70'
+          "
+        >
+          <span class="text-[11px] font-mono opacity-60">04</span>
+          <div>
+            <div class="text-xs font-semibold leading-tight">Matriz de k & K total</div>
+            <div class="text-[10px] opacity-70">Mortalidade consolidada</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          (click)="selecionarAba(5)"
+          class="w-full px-3 py-2 rounded-xl text-left transition flex items-center gap-2.5"
+          [ngClass]="
+            lifeTableService.activeTab() === 5
+              ? 'bg-[#f4f1ea] text-stone-900 font-bold shadow-xs'
+              : 'text-stone-300 hover:bg-stone-800/70'
+          "
+        >
+          <span class="text-[11px] font-mono opacity-60">05</span>
+          <div>
+            <div class="text-xs font-semibold leading-tight">Correlação & Regressão</div>
+            <div class="text-[10px] opacity-70">Pearson & ANOVA Excel</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          (click)="selecionarAba(6)"
+          class="w-full px-3 py-2 rounded-xl text-left transition flex items-center justify-between gap-2"
+          [ngClass]="
+            lifeTableService.activeTab() === 6
+              ? 'bg-[#f4f1ea] text-stone-900 font-bold shadow-xs'
+              : 'text-stone-300 hover:bg-stone-800/70'
+          "
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-[11px] font-mono opacity-60">06</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold leading-tight truncate">Gráficos & Estágio</div>
+              <div class="text-[10px] opacity-70 truncate">porfase.png & k vs K</div>
+            </div>
+          </div>
+          <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-amber-800 text-amber-100 shrink-0">
+            {{ criticalStageLabel() }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          (click)="selecionarAba(7)"
+          class="w-full px-3 py-2 rounded-xl text-left transition flex items-center gap-2.5"
+          [ngClass]="
+            lifeTableService.activeTab() === 7
+              ? 'bg-[#f4f1ea] text-stone-900 font-bold shadow-xs'
+              : 'text-stone-300 hover:bg-stone-800/70'
+          "
+        >
+          <span class="text-[11px] font-mono opacity-60">07</span>
+          <div>
+            <div class="text-xs font-semibold leading-tight">Ranking de Criticidade</div>
+            <div class="text-[10px] opacity-70">Ordenação hierárquica</div>
+          </div>
+        </button>
       </div>
     </div>
 
@@ -149,8 +222,8 @@
         <strong class="text-stone-200">{{ ninfasCount() }}</strong>
       </div>
       <div class="flex items-center justify-between text-stone-400">
-        <span>Maior k Médio:</span>
-        <strong class="text-amber-500">{{ maxKStageLabel() }}</strong>
+        <span>Estágio Crítico:</span>
+        <strong class="text-amber-500">{{ criticalStageLabel() }}</strong>
       </div>
       <div class="pt-2 text-[10px] text-stone-500">
         Varley & Gradwell / Pereira et al. (2018)
@@ -222,7 +295,7 @@
       </div>
     }
 
-    <!-- Conteúdo da Aba Selecionada -->
+    <!-- Conteúdo da Aba Selecionada (Abas 0 a 7) -->
     <main class="p-6 flex-1 overflow-y-auto">
       @switch (lifeTableService.activeTab()) {
         @case (0) {
@@ -236,6 +309,18 @@
         }
         @case (3) {
           <app-tabela-media />
+        }
+        @case (4) {
+          <app-matriz-k />
+        }
+        @case (5) {
+          <app-correlacao-regressao />
+        }
+        @case (6) {
+          <app-graficos-estagio-critico />
+        }
+        @case (7) {
+          <app-ranking-criticidade />
         }
       }
     </main>

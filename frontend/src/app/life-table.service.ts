@@ -2,10 +2,15 @@ import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  computeCorrelationMatrix,
+  computeCriticalStageAnalysis,
+  computeKSummaryStats,
   computeLifeTableForPlot,
   computeMeanLifeTable,
+  linearRegressionAnova,
 } from './life-table.math';
 import {
+  AnovaRegressionResult,
   CenarioAnalitico,
   PlotData,
   PlotLifeTableResult,
@@ -82,6 +87,45 @@ export class LifeTableService {
 
   public readonly meanLifeTable = computed(() => {
     return computeMeanLifeTable(this.plotLifeTables(), this.stages());
+  });
+
+  public readonly kSummaryStats = computed(() => {
+    return computeKSummaryStats(this.plotLifeTables(), this.stages());
+  });
+
+  public readonly correlationMatrix = computed(() => {
+    return computeCorrelationMatrix(this.kSummaryStats(), this.stages());
+  });
+
+  public readonly anovaResults = computed<AnovaRegressionResult[]>(() => {
+    const kMat = this.kSummaryStats();
+    const stages = this.stages();
+    const immature = stages.slice(0, Math.max(0, stages.length - 1));
+    const xKTotal = kMat.plotRows.map((r) => r.kTotal);
+    const plotMeta = kMat.plotRows.map((r) => ({
+      plotNumber: r.plotNumber,
+      plotName: r.plotName,
+    }));
+    return immature.map((st, idx) => {
+      const yKx = kMat.plotRows.map((r) => r.kValues[idx] ?? 0);
+      return linearRegressionAnova(
+        xKTotal,
+        yKx,
+        idx,
+        st.codigo,
+        st.nome,
+        plotMeta,
+      );
+    });
+  });
+
+  public readonly criticalStageAnalysis = computed(() => {
+    return computeCriticalStageAnalysis(
+      this.anovaResults(),
+      this.kSummaryStats(),
+      this.meanLifeTable(),
+      this.stages(),
+    );
   });
 
   public showToast(msg: string): void {

@@ -202,7 +202,7 @@ import { LifeTableService } from '../life-table.service';
                     </div>
                   </div>
 
-                  <!-- Atalhos diretos para as etapas da Marcha Analítica (Abas 1 a 3 da Primeira Entrega) -->
+                  <!-- Atalhos diretos para todas as etapas da Marcha Analítica (Abas 1 a 7) -->
                   <div>
                     <div class="text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1.5">
                       IR PARA ETAPA DA MARCHA ANALÍTICA:
@@ -228,6 +228,34 @@ import { LifeTableService } from '../life-table.service';
                         class="px-2.5 py-1 text-xs font-medium rounded-md bg-white border border-stone-300 hover:bg-stone-100 text-stone-700"
                       >
                         3. Tabela Média & MI
+                      </button>
+                      <button
+                        type="button"
+                        (click)="irParaAba(c, 4)"
+                        class="px-2.5 py-1 text-xs font-medium rounded-md bg-white border border-stone-300 hover:bg-stone-100 text-stone-700"
+                      >
+                        4. Matriz de k
+                      </button>
+                      <button
+                        type="button"
+                        (click)="irParaAba(c, 5)"
+                        class="px-2.5 py-1 text-xs font-medium rounded-md bg-white border border-stone-300 hover:bg-stone-100 text-stone-700"
+                      >
+                        5. Correlação & Regressão
+                      </button>
+                      <button
+                        type="button"
+                        (click)="irParaAba(c, 6)"
+                        class="px-2.5 py-1 text-xs font-medium rounded-md bg-white border border-stone-300 hover:bg-stone-100 text-stone-700"
+                      >
+                        6. Gráficos Críticos
+                      </button>
+                      <button
+                        type="button"
+                        (click)="irParaAba(c, 7)"
+                        class="px-2.5 py-1 text-xs font-medium rounded-md bg-white border border-stone-300 hover:bg-stone-100 text-stone-700"
+                      >
+                        7. Ranking
                       </button>
                     </div>
                   </div>
