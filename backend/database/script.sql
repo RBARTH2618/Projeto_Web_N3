@@ -1,5 +1,6 @@
 -- =============================================================================
 -- SISTEMA WEB DE TABELA DE VIDA ECOLÓGICA E ANÁLISE DE FATOR-CHAVE (UniRV)
+-- Trabalho em Dupla: Arthur Borges Rodrigues & João Lucas Tavares Silva
 -- Esquema Relacional PostgreSQL: 9 Tabelas Normalizadas + 2 Views Analíticas
 -- Carga Inicial: 4 Usuários, 4 Áreas Experimentais UniRV, 8 Culturas, 30 Pragas e 3 Cenários
 -- =============================================================================

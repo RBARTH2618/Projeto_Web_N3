@@ -1,8 +1,8 @@
 {
   "name": "backend",
   "version": "0.0.1",
-  "description": "",
-  "author": "",
+  "description": "Sistema Web de Tabela de Vida Ecologica e Analise de Fator-Chave (UniRV)",
+  "author": "Arthur Borges Rodrigues & João Lucas Tavares Silva",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",

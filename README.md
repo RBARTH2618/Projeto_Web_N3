@@ -1,5 +1,9 @@
 # Sistema Web de Tabela de Vida Ecológica e Análise de Fator-Chave (UniRV)
 
+**Trabalho Prático em Dupla — Desenvolvimento de Software para Web (6º Período — UniRV):**
+- **Integrantes da Dupla:** Arthur Borges Rodrigues & João Lucas Tavares Silva
+- **Professor:** Prof. Me. Sergio Souza Novak
+
 Plataforma agronômica e ecológica Full-Stack desenvolvida para a disciplina de **Desenvolvimento de Software para Web** (Universidade de Rio Verde — **UniRV**), utilizando **Backend NestJS (Node.js + TypeScript Estrito OO)**, **Frontend Angular 19 (Standalone Components + Angular Signals + Leaflet + SVG Vetorial)** e **Banco de Dados Relacional PostgreSQL (`script.sql`)** — **100% integrada via API REST e zero dados mocados**.
 
 ---
