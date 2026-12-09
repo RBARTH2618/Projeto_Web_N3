@@ -18,6 +18,10 @@ async function bootstrap() {
     }),
   );
   app.useGlobalFilters(new ErrorHandlerMiddleware());
+  const httpAdapter = app.getHttpAdapter();
+  httpAdapter.get('/favicon.ico', (_req: unknown, res: { status: (code: number) => { end: () => void } }) => {
+    res.status(204).end();
+  });
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();

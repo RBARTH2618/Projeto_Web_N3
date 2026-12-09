@@ -346,12 +346,18 @@ export class CenarioRepository {
           [talhao.id],
         );
         if (samplesRes.rows.length > 0) {
-          const avgLat =
-            samplesRes.rows.reduce((a, r) => a + Number(r.latitude), 0) /
-            samplesRes.rows.length;
-          const avgLng =
-            samplesRes.rows.reduce((a, r) => a + Number(r.longitude), 0) /
-            samplesRes.rows.length;
+          const avgLat = Number(
+            (
+              samplesRes.rows.reduce((a, r) => a + Number(r.latitude), 0) /
+              samplesRes.rows.length
+            ).toFixed(6),
+          );
+          const avgLng = Number(
+            (
+              samplesRes.rows.reduce((a, r) => a + Number(r.longitude), 0) /
+              samplesRes.rows.length
+            ).toFixed(6),
+          );
           await client.query(
             'UPDATE talhoes SET lat_centro = $1, lng_centro = $2, area_experimental_id = $3 WHERE id = $4',
             [avgLat, avgLng, areaExperimentalId, talhao.id],

@@ -21,6 +21,21 @@ export class DatabaseConnection implements OnModuleInit {
   private pool!: pg.Pool;
   private isInMemory = false;
   private initialized = false;
+  private txMutex: Promise<void> = Promise.resolve();
+
+  private async runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const prev = this.txMutex;
+    let releaseMutex!: () => void;
+    this.txMutex = new Promise<void>((resolve) => {
+      releaseMutex = resolve;
+    });
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      releaseMutex();
+    }
+  }
 
   constructor() {
     if (!DatabaseConnection.instance) {
@@ -118,34 +133,43 @@ export class DatabaseConnection implements OnModuleInit {
 
   public async withTransaction<T>(fn: (client: DbClient) => Promise<T>): Promise<T> {
     await this.ensureInitialized();
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const wrappedClient: DbClient = {
-        query: async <R = any>(sql: string, params: any[] = []): Promise<QueryResult<R>> => {
-          const res = await client.query(sql, params);
-          return {
-            rows: (res.rows ?? []) as R[],
-            rowCount: res.rowCount ?? res.rows?.length ?? 0,
-          };
-        },
-        release: () => client.release(),
-      };
-      const result = await fn(wrappedClient);
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
+    return this.runExclusive(async () => {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        const wrappedClient: DbClient = {
+          query: async <R = any>(sql: string, params: any[] = []): Promise<QueryResult<R>> => {
+            const res = await client.query(sql, params);
+            return {
+              rows: (res.rows ?? []) as R[],
+              rowCount: res.rowCount ?? res.rows?.length ?? 0,
+            };
+          },
+          release: () => client.release(),
+        };
+        const result = await fn(wrappedClient);
+        await client.query('COMMIT');
+        return result;
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+    });
   }
 
   public async executeSqlScript(filePath: string): Promise<void> {
     await this.ensureInitialized();
-    const rawSql = fs.readFileSync(filePath, 'utf8');
+    return this.runExclusive(async () => {
+      const rawSql = fs.readFileSync(filePath, 'utf8');
     if (this.isInMemory) {
+      // Recria uma instância pg-mem limpa para evitar conflito de índices (*_pkey already exists)
+      // após DROP TABLE CASCADE ao acionar "Restaurar Padrão" (/api/database/seed).
+      const mem = newDb();
+      const adapter = mem.adapters.createPg();
+      const freshPool: pg.Pool = new adapter.Pool();
+
       const withoutComments = rawSql
         .split(/\r?\n/)
         .filter((line) => !line.trim().startsWith('--'))
@@ -158,26 +182,44 @@ export class DatabaseConnection implements OnModuleInit {
 
       for (const cleanStmt of statements) {
         if (
-          /^SELECT\s+setval/i.test(cleanStmt) ||
           /^DROP\s+VIEW/i.test(cleanStmt) ||
           /^CREATE\s+VIEW/i.test(cleanStmt)
         ) {
           try {
-            await this.pool.query(cleanStmt);
+            await freshPool.query(cleanStmt);
           } catch {
             // pg-mem ignora views complexas com COUNT(DISTINCT ...) ou DROP VIEW IF EXISTS
           }
           continue;
         }
         let stmtToRun = cleanStmt;
+        const createTableMatch = /^CREATE\s+TABLE\s+([a-zA-Z0-9_]+)/i.exec(
+          stmtToRun,
+        );
+        if (
+          createTableMatch &&
+          /\bid\s+SERIAL\s+PRIMARY\s+KEY\b/i.test(stmtToRun)
+        ) {
+          const tableName = createTableMatch[1];
+          const seqName = `${tableName}_id_seq`;
+          await freshPool.query(`CREATE SEQUENCE ${seqName}`);
+          stmtToRun = stmtToRun.replace(
+            /\bid\s+SERIAL\s+PRIMARY\s+KEY\b/i,
+            `id INTEGER PRIMARY KEY DEFAULT nextval('${seqName}')`,
+          );
+        }
         if (/^CREATE\s+TABLE\s+contagens_fase/i.test(stmtToRun)) {
           stmtToRun = stmtToRun.replace(/CHECK\s*\([^)]+\)/gi, '');
         }
-        await this.pool.query(stmtToRun);
+        await freshPool.query(stmtToRun);
       }
+
+      await this.pool?.end?.().catch(() => undefined);
+      this.pool = freshPool;
     } else {
       await this.pool.query(rawSql);
     }
-    this.logger.log(`Carga SQL executada com sucesso a partir de: ${filePath}`);
+      this.logger.log(`Carga SQL executada com sucesso a partir de: ${filePath}`);
+    });
   }
 }
